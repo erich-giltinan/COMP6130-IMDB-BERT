@@ -8,8 +8,6 @@ Fine-tune `bert-base-uncased` to classify IMDb movie reviews as negative (0) or 
 - `demo.py` — interactive comparison of two sentiment models.
 - `requirements.txt` — Python dependencies.
 - The fine-tuned model created by `fine_tuning_bert.py` is saved to `imdb_tuned_bert\`.
-- Evaluation metrics are saved to `evaluation_outputs\evaluation_metrics.json`; the script creates the output folder and updates the file after each validation and test evaluation. A new training run replaces the previous metrics file.
-- It also writes `evaluation_outputs\loss_curve.png`, plotting average training loss and validation loss by epoch.
 
 ## Python Environment Setup
 
@@ -52,7 +50,7 @@ python -m pip install -r requirements.txt
 
 If `False` is returned, verify that the NVIDIA driver is installed correctly and that the CUDA-enabled PyTorch build was installed.
 
-## Train and evaluate
+## Fine Tuning
 
 With the environment activated, run:
 
@@ -60,12 +58,17 @@ With the environment activated, run:
 python fine_tuning_bert.py
 ```
 
-The defaults fine-tune all BERT layers for two epochs, with a sequence length of 256 and batch size of 8. The script uses CUDA when available; otherwise it runs on CPU. A GPU is recommended.
+The defaults fine-tune all BERT layers for two epochs, with a sequence length of 256 and batch size of 8. The script uses CUDA when available; otherwise it runs on CPU. **A GPU is strongly recommended.**
 
 The first run downloads the IMDb dataset, tokenizer, and pretrained checkpoint from Hugging Face. The split contains 22,500 training reviews, 2,500 validation reviews, and 25,000 test reviews. The script reports accuracy, positive-class precision, recall, F1, and a confusion matrix for validation and test. The JSON output contains these metrics and loss for each validation epoch and the final held-out test evaluation, including average training loss per epoch.
 
 ## Interactive model comparison
 
+### Training Metrics and Visuals
+- Evaluation metrics are saved to `evaluation_outputs\evaluation_metrics.json`; the script creates the output folder and updates the file after each validation and test evaluation. A new training run replaces the previous metrics file.
+- A chart is created `evaluation_outputs\loss_curve.png`, plotting average training loss and validation loss by epoch.
+
+### Interactive Demo
 After training, start the demo:
 
 ```powershell
