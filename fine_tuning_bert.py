@@ -14,9 +14,9 @@ from torch.utils.data import DataLoader
 from tqdm.auto import tqdm
 from transformers import AutoModelForSequenceClassification, AutoTokenizer
 
-# ================================================================================================================================================
+# ==================================================================================================================
 # Training Parameters
-# ================================================================================================================================================
+# ==================================================================================================================
 
 BASE_MODEL_NAME = "bert-base-uncased"
 MODEL_FOLDER = Path(__file__).resolve().parent / "imdb_tuned_bert"
@@ -29,9 +29,9 @@ EPOCHS = 5
 MAX_LENGTH = 256
 LEARNING_RATE = 2e-5
 
-# ================================================================================================================================================
-# Injest and Data Preprocessing
-# ================================================================================================================================================
+# ==================================================================================================================
+# Data Ingest & Preprocessing
+# ==================================================================================================================
 
 def tokenize_reviews(dataset, tokenizer):
     def tokenize_batch(batch):
@@ -59,7 +59,11 @@ def obtain_and_prepare_data():
         "[Step 2.2 of 5] Splitting the training data into training and validation sets...",
         flush=True,
     )
-    train_and_validation = imdb_dataset["train"].train_test_split(test_size=0.1, seed=RANDOM_SEED, stratify_by_column="label")
+    train_and_validation = imdb_dataset["train"].train_test_split(
+        test_size=0.1, 
+        seed=RANDOM_SEED, 
+        stratify_by_column="label"
+   )
 
     print(
         f"[Step 2.3 of 5] Loading the {BASE_MODEL_NAME} tokenizer...",
@@ -77,14 +81,15 @@ def obtain_and_prepare_data():
     test_loader = DataLoader(test_data, batch_size=BATCH_SIZE)
 
     print(
-        f"[Step 2.5 of 5] Data is ready: {len(train_data)} training reviews, {len(validation_data)} validation reviews, {len(test_data)} test reviews.",
+        f"[Step 2.5 of 5] Data is ready: {len(train_data)} training reviews, "+
+        f"{len(validation_data)} validation reviews, {len(test_data)} test reviews.",
         flush=True,
     )
     return train_loader, validation_loader, test_loader, tokenizer
 
-# ================================================================================================================================================
+# ==================================================================================================================
 # BERT Fine Tuning
-# ================================================================================================================================================
+# ==================================================================================================================
 
 def fine_tune_bert(train_loader, validation_loader, tokenizer, device, evaluation_results):
     print(
@@ -152,9 +157,9 @@ def fine_tune_bert(train_loader, validation_loader, tokenizer, device, evaluatio
             tokenizer.save_pretrained(MODEL_FOLDER)
             print(f"[Step 3.4 of 5] Saved the best model so far to {MODEL_FOLDER}", flush=True)
 
-# ================================================================================================================================================
+# ==================================================================================================================
 # Evaluation
-# ================================================================================================================================================
+# ==================================================================================================================
 
 def evaluate_model(model, data_loader, device):
     model.eval()
@@ -176,7 +181,11 @@ def evaluate_model(model, data_loader, device):
             all_labels.extend(labels.cpu().tolist())
             all_predictions.extend(predictions.cpu().tolist())
 
-    precision, recall, f1, _ = precision_recall_fscore_support(all_labels, all_predictions, average="binary", zero_division=0)
+    precision, recall, f1, _ = precision_recall_fscore_support(
+        all_labels, all_predictions, 
+        average="binary", 
+        zero_division=0
+    )
 
     return {
         "loss": total_loss / total_example_count,
@@ -234,11 +243,13 @@ def save_loss_curve(training_losses, validation_losses):
     plt.savefig(LOSS_CURVE_FILE, dpi=150)
     plt.close()
 
-# ================================================================================================================================================
+# ==================================================================================================================
 # Main
-# ================================================================================================================================================
+# ==================================================================================================================
 
 def main():
+    
+    # Step 1: Initialize random seeds, activate device, and stage evaluation results file
     random.seed(RANDOM_SEED)
     torch.manual_seed(RANDOM_SEED)
     if torch.cuda.is_available():
@@ -247,25 +258,31 @@ def main():
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     print(f"[Step 1 of 5] Using device: {device}", flush=True)
 
-    train_loader, validation_loader, test_loader, tokenizer = obtain_and_prepare_data()
     evaluation_results = {"validation": [], "test": None}
     save_evaluation_results(evaluation_results)
+
+    # Step 2: Obtain and prepare the IMDb dataset
+    train_loader, validation_loader, test_loader, tokenizer = obtain_and_prepare_data()
+
+    # Step 3: Fine-tune BERT on the IMDb training data and evaluate on the validation set
     fine_tune_bert(train_loader, validation_loader, tokenizer, device, evaluation_results)
 
+    # Step 4: Load the best saved model and evaluate on the test set
     print("[Step 4 of 5] Loading the best saved model for final test evaluation...", flush=True)
     best_model = AutoModelForSequenceClassification.from_pretrained(MODEL_FOLDER).to(device)
     test_metrics = evaluate_model(best_model, test_loader, device)
     print_metrics("Held-out IMDb test results", test_metrics)
     evaluation_results["test"] = metrics_for_file(test_metrics)
-    save_evaluation_results(evaluation_results)
 
+    # Step 5: Save the final evaluation results
+    save_evaluation_results(evaluation_results)
     print(
         f"\n[Step 5 of 5] Finished. The fine-tuned model is saved in "
         f"{MODEL_FOLDER}. Evaluation outputs are saved in {EVALUATION_FOLDER}",
         flush=True,
     )
 
-# ================================================================================================================================================
+# ==================================================================================================================
 
 if __name__ == "__main__":
     main()
